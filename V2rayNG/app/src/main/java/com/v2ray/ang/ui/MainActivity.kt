@@ -72,6 +72,7 @@ class MainActivity : HelperBaseActivity(), NavigationView.OnNavigationItemSelect
     val mainViewModel: MainViewModel by viewModels()
     private lateinit var groupPagerAdapter: GroupPagerAdapter
     private var tabMediator: TabLayoutMediator? = null
+    private var quickTestConnectionRequested = false
 
     private val requestVpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == RESULT_OK) {
@@ -152,7 +153,8 @@ class MainActivity : HelperBaseActivity(), NavigationView.OnNavigationItemSelect
             if (finished == true) handleQuickTestFinished()
         }
         mainViewModel.quickTestReady.observe(this) { guid ->
-            if (!guid.isNullOrEmpty() && mainViewModel.isQuickTest && mainViewModel.isRunning.value != true) {
+            if (!guid.isNullOrEmpty() && mainViewModel.isQuickTest && mainViewModel.isRunning.value != true && !quickTestConnectionRequested) {
+                quickTestConnectionRequested = true
                 startQuickTestConnection()
             }
         }
@@ -177,6 +179,7 @@ class MainActivity : HelperBaseActivity(), NavigationView.OnNavigationItemSelect
                 return@setOnClickListener
             }
             mainViewModel.isQuickTest = true
+            quickTestConnectionRequested = false
             binding.btnQuickTest.text = getString(R.string.fork_quick_test_cancel)
             binding.progressQuickTest.visibility = android.view.View.VISIBLE
             mainViewModel.testAllRealPing()
@@ -221,7 +224,8 @@ class MainActivity : HelperBaseActivity(), NavigationView.OnNavigationItemSelect
         mainViewModel.quickTestFinished.value = null
         binding.btnQuickTest.text = getString(R.string.fork_quick_test_button)
         binding.progressQuickTest.visibility = android.view.View.GONE
-        if (shouldStart && mainViewModel.isRunning.value != true) {
+        if (shouldStart && mainViewModel.isRunning.value != true && !quickTestConnectionRequested) {
+            quickTestConnectionRequested = true
             startQuickTestConnection()
         }
     }
