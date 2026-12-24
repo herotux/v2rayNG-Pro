@@ -34,7 +34,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.util.Collections
 import java.util.regex.PatternSyntaxException
 
@@ -191,16 +192,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         MmkvManager.clearAllTestDelayResults(serversCache.map { it.guid }.toList())
 
         val serversCopy = serversCache.toList()
+        // Keep TCP checks parallel, but bound the number of open sockets.
+        // Reuse the same user-configurable worker limit as real-ping tests.
+        val tcpSemaphore = Semaphore(SettingsManager.getRealPingConcurrency())
         for (item in serversCopy) {
             item.profile.let { outbound ->
                 val serverAddress = outbound.server
                 val serverPort = outbound.serverPort
                 if (serverAddress != null && serverPort != null) {
                     tcpingTestScope.launch {
-                        val testResult = SpeedtestManager.tcping(serverAddress, serverPort.toInt())
-                        launch(Dispatchers.Main) {
-                            MmkvManager.encodeServerTestDelayMillis(item.guid, testResult)
-                            updateListAction.value = getPosition(item.guid)
+                        tcpSemaphore.withPermit {
+                            val testResult = SpeedtestManager.tcping(serverAddress, serverPort.toInt())
+                            withContext(Dispatchers.Main) {
+                                MmkvManager.encodeServerTestDelayMillis(item.guid, testResult)
+                                updateListAction.value = getPosition(item.guid)
+                            }
                         }
                     }
                 }
