@@ -31,6 +31,12 @@ class RealPingWorkerService(
 
     private val completedCount = AtomicInteger(0)
     private val totalCount = guids.size
+    private val quickTestReadyLock = Any()
+    private var successfulQuickTests = 0
+    private var bestQuickTestGuid: String? = null
+    private var bestQuickTestDelay = Long.MAX_VALUE
+    private var quickTestReadySent = false
+    private val quickTestReadyThreshold = 8
 
     fun start() {
         val jobs = guids.map { guid ->
@@ -38,6 +44,20 @@ class RealPingWorkerService(
                 try {
                     val result = startRealPing(guid)
                     onEvent(RealPingEvent.Result(guid, result))
+                    if (result > 0L) {
+                        val readyEvent = synchronized(quickTestReadyLock) {
+                            successfulQuickTests++
+                            if (result < bestQuickTestDelay) {
+                                bestQuickTestDelay = result
+                                bestQuickTestGuid = guid
+                            }
+                            if (!quickTestReadySent && successfulQuickTests >= quickTestReadyThreshold) {
+                                quickTestReadySent = true
+                                bestQuickTestGuid?.let { RealPingEvent.QuickTestReady(it, bestQuickTestDelay) }
+                            } else null
+                        }
+                        if (readyEvent != null) onEvent(readyEvent)
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
