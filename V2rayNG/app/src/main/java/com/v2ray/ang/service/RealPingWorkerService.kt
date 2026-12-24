@@ -29,23 +29,22 @@ class RealPingWorkerService(
     private val dispatcher = Executors.newFixedThreadPool(concurrency).asCoroutineDispatcher()
     private val scope = CoroutineScope(job + dispatcher + CoroutineName("RealPingBatchWorker"))
 
-    private val runningCount = AtomicInteger(0)
-    private val totalCount = AtomicInteger(0)
+    private val completedCount = AtomicInteger(0)
+    private val totalCount = guids.size
 
     fun start() {
         val jobs = guids.map { guid ->
-            totalCount.incrementAndGet()
             scope.launch {
-                runningCount.incrementAndGet()
                 try {
                     val result = startRealPing(guid)
                     onEvent(RealPingEvent.Result(guid, result))
-                } catch (_: Throwable) {
-                    // ignore
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // A single malformed or unreachable profile must not stop the batch.
                 } finally {
-                    val count = totalCount.decrementAndGet()
-                    val left = runningCount.decrementAndGet()
-                    onEvent(RealPingEvent.Progress("$left / $count"))
+                    val completed = completedCount.incrementAndGet()
+                    onEvent(RealPingEvent.Progress("$completed / $totalCount"))
                 }
             }
         }
