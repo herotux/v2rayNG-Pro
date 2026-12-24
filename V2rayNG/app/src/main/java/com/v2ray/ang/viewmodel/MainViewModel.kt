@@ -49,7 +49,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val updateTestResultAction by lazy { MutableLiveData<String>() }
 
     val quickTestFinished by lazy { MutableLiveData<Boolean?>() }
+    val quickTestReady by lazy { MutableLiveData<String?>() }
     var isQuickTest: Boolean = false
+    private var quickTestSelectedEarly = false
 
     private val tcpingTestScope by lazy { CoroutineScope(Dispatchers.IO) }
 
@@ -218,6 +220,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Tests the real ping for all servers.
      */
     fun testAllRealPing() {
+        quickTestSelectedEarly = false
+        quickTestReady.value = null
         MessageUtil.sendMsg2TestService(
             getApplication(),
             TestServiceMessage(key = AppConfig.MSG_MEASURE_CONFIG_CANCEL)
@@ -443,7 +447,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (isQuickTest || MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST)) {
                 sortByTestResults()
             }
-            if (isQuickTest) {
+            if (isQuickTest && !quickTestSelectedEarly) {
                 selectBestServer()
             }
 
@@ -518,6 +522,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val content = intent.getStringExtra("content")
                     updateTestResultAction.value =
                         getApplication<AngApplication>().getString(R.string.connection_runing_task_left, content)
+                }
+
+                AppConfig.MSG_MEASURE_CONFIG_QUICK_READY -> {
+                    val guid = intent.getStringExtra("content") ?: return
+                    if (isQuickTest && !quickTestSelectedEarly) {
+                        quickTestSelectedEarly = true
+                        MmkvManager.setSelectServer(guid)
+                        quickTestReady.value = guid
+                    }
                 }
 
                 AppConfig.MSG_MEASURE_CONFIG_FINISH -> {
