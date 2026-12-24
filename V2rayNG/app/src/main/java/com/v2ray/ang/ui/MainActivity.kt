@@ -151,6 +151,11 @@ class MainActivity : HelperBaseActivity(), NavigationView.OnNavigationItemSelect
         mainViewModel.quickTestFinished.observe(this) { finished ->
             if (finished == true) handleQuickTestFinished()
         }
+        mainViewModel.quickTestReady.observe(this) { guid ->
+            if (!guid.isNullOrEmpty() && mainViewModel.isQuickTest && mainViewModel.isRunning.value != true) {
+                startQuickTestConnection()
+            }
+        }
         mainViewModel.startListenBroadcast()
         mainViewModel.initAssets(assets)
     }
@@ -217,16 +222,21 @@ class MainActivity : HelperBaseActivity(), NavigationView.OnNavigationItemSelect
         binding.btnQuickTest.text = getString(R.string.fork_quick_test_button)
         binding.progressQuickTest.visibility = android.view.View.GONE
         if (shouldStart && mainViewModel.isRunning.value != true) {
-            if (SettingsManager.isVpnMode()) {
-                val intent = android.net.VpnService.prepare(this)
-                if (intent == null) {
-                    startV2Ray()
-                } else {
-                    requestVpnPermission.launch(intent)
-                }
-            } else {
+            startQuickTestConnection()
+        }
+    }
+
+    private fun startQuickTestConnection() {
+        if (MmkvManager.getSelectServer().isNullOrEmpty()) return
+        if (SettingsManager.isVpnMode()) {
+            val intent = android.net.VpnService.prepare(this)
+            if (intent == null) {
                 startV2Ray()
+            } else {
+                requestVpnPermission.launch(intent)
             }
+        } else {
+            startV2Ray()
         }
     }
 
