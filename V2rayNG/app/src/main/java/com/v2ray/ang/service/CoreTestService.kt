@@ -122,6 +122,10 @@ class CoreTestService : Service() {
                 MessageUtil.sendMsg2UI(this, AppConfig.MSG_MEASURE_CONFIG_SUCCESS, event.guid)
             }
 
+            is RealPingEvent.QuickTestReady -> {
+                MessageUtil.sendMsg2UI(this, AppConfig.MSG_MEASURE_CONFIG_QUICK_READY, event.guid)
+            }
+
             is RealPingEvent.Finish -> {
                 MessageUtil.sendMsg2UI(this, AppConfig.MSG_MEASURE_CONFIG_FINISH, event.status)
                 onWorkerDone()
